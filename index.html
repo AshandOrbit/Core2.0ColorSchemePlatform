@@ -1,0 +1,2315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CORE — The Tokenization Engine</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Montserrat:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            /* Gold - CORE brand */
+            --gold: #B8860B;
+            --gold-light: #D4AF37;
+            --gold-dark: #8B6914;
+            --gold-glow: rgba(212, 175, 55, 0.3);
+            --gold-dim: rgba(212, 175, 55, 0.15);
+            
+            /* Supporting colors */
+            --emerald: #2E5A4C;
+            --emerald-light: #4A7C6B;
+            --burgundy: #722F37;
+            
+            /* Neutrals */
+            --champagne: #F7E7CE;
+            --cream: #FDF5E6;
+            --noir: #0A0A0A;
+            --velvet: #121212;
+            --smoke: #1E1E1E;
+            --slate: #2A2A2A;
+            --text-muted: #9A8F80;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body { 
+            font-family: 'Montserrat', sans-serif; 
+            background: var(--noir); 
+            color: var(--cream); 
+            line-height: 1.7;
+        }
+
+        /* Grain overlay */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+            opacity: 0.02;
+            pointer-events: none;
+            z-index: 1000;
+        }
+
+        .serif { font-family: 'Cormorant Garamond', serif; }
+
+        /* Header */
+        .header {
+            background: linear-gradient(180deg, rgba(10, 10, 10, 0.98) 0%, rgba(18, 18, 18, 0.95) 100%);
+            backdrop-filter: blur(20px);
+            padding: 1rem 2rem;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 100;
+            border-bottom: 1px solid var(--gold-dark);
+        }
+
+        .header-content {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .logo-section {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .logo {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, var(--gold) 0%, var(--gold-light) 100%);
+            border-radius: 8px;
+            box-shadow: 0 0 20px var(--gold-glow);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            color: var(--noir);
+            font-size: 1rem;
+        }
+
+        .branding h1 {
+            font-family: 'Cormorant Garamond', serif;
+            color: var(--cream);
+            font-size: 1.5rem;
+            font-weight: 400;
+            letter-spacing: 0.1em;
+        }
+
+        .branding .subtitle {
+            color: var(--gold-light);
+            font-size: 0.65rem;
+            font-weight: 500;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+        }
+
+        .nav {
+            display: flex;
+            gap: 0.25rem;
+        }
+
+        .nav-btn {
+            padding: 0.5rem 1rem;
+            border: none;
+            border-radius: 6px;
+            background: transparent;
+            color: var(--text-muted);
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-weight: 500;
+            transition: all 0.3s;
+        }
+
+        .nav-btn:hover {
+            color: var(--cream);
+            background: rgba(255,255,255,0.05);
+        }
+
+        .nav-btn.active {
+            background: linear-gradient(135deg, var(--gold-dark) 0%, var(--gold) 100%);
+            color: var(--noir);
+            box-shadow: 0 0 20px var(--gold-glow);
+        }
+
+        /* Hero */
+        .hero {
+            min-height: 80vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 10rem 2rem 6rem;
+            position: relative;
+            background: linear-gradient(180deg, var(--noir) 0%, #1A1408 50%, var(--noir) 100%);
+        }
+
+        .hero::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(ellipse at center, var(--gold-glow) 0%, transparent 60%);
+        }
+
+        .hero::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 200px;
+            background: linear-gradient(to top, var(--noir) 0%, transparent 100%);
+        }
+
+        .hero-content {
+            position: relative;
+            z-index: 1;
+            max-width: 900px;
+        }
+
+        .hero-badge {
+            display: inline-block;
+            padding: 0.4rem 1rem;
+            background: linear-gradient(135deg, var(--velvet) 0%, var(--smoke) 100%);
+            border: 1px solid var(--gold-dark);
+            border-radius: 20px;
+            font-size: 0.7rem;
+            letter-spacing: 0.2em;
+            text-transform: uppercase;
+            color: var(--gold-light);
+            margin-bottom: 1.5rem;
+        }
+
+        .hero-title {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: clamp(2.5rem, 6vw, 4.5rem);
+            font-weight: 300;
+            color: var(--cream);
+            margin-bottom: 1.5rem;
+            line-height: 1.1;
+        }
+
+        .hero-title em {
+            font-style: italic;
+            color: var(--gold-light);
+        }
+
+        .hero-subtitle {
+            font-size: 1.15rem;
+            color: var(--champagne);
+            max-width: 700px;
+            margin: 0 auto 1.5rem;
+            font-weight: 300;
+            line-height: 1.8;
+        }
+
+        .hero-statement {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.5rem;
+            font-style: italic;
+            color: var(--gold-light);
+            margin-bottom: 2.5rem;
+        }
+
+        .hero-cta {
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .btn-primary {
+            padding: 0.875rem 2rem;
+            background: linear-gradient(135deg, var(--gold-dark) 0%, var(--gold) 100%);
+            border: none;
+            border-radius: 6px;
+            color: var(--noir);
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 0 20px var(--gold-glow);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 30px var(--gold-glow);
+        }
+
+        .btn-secondary {
+            padding: 0.875rem 2rem;
+            background: transparent;
+            border: 1px solid var(--gold-dark);
+            border-radius: 6px;
+            color: var(--gold-light);
+            font-size: 0.9rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn-secondary:hover {
+            background: rgba(212, 175, 55, 0.1);
+            border-color: var(--gold-light);
+        }
+
+        /* Section Base */
+        .section {
+            padding: 5rem 2rem;
+            position: relative;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .section-header {
+            text-align: center;
+            margin-bottom: 3rem;
+        }
+
+        .section-label {
+            font-size: 0.7rem;
+            letter-spacing: 0.3em;
+            text-transform: uppercase;
+            color: var(--gold-light);
+            margin-bottom: 0.75rem;
+        }
+
+        .section-title {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: clamp(1.8rem, 4vw, 2.5rem);
+            font-weight: 300;
+            color: var(--cream);
+            margin-bottom: 0.75rem;
+        }
+
+        .section-subtitle {
+            color: var(--text-muted);
+            max-width: 600px;
+            margin: 0 auto;
+            font-size: 1rem;
+        }
+
+        /* The Idea */
+        .idea-section {
+            background: linear-gradient(180deg, var(--noir) 0%, var(--velvet) 100%);
+        }
+
+        .idea-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 3rem;
+            align-items: center;
+        }
+
+        .idea-content h3 {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 2rem;
+            color: var(--cream);
+            margin-bottom: 1.5rem;
+        }
+
+        .idea-content h3 em {
+            color: var(--gold-light);
+            font-style: italic;
+        }
+
+        .idea-content p {
+            font-size: 1.05rem;
+            color: var(--champagne);
+            line-height: 1.9;
+            margin-bottom: 1.5rem;
+        }
+
+        .idea-highlight {
+            background: linear-gradient(135deg, var(--velvet) 0%, var(--smoke) 100%);
+            border-left: 4px solid var(--gold);
+            padding: 1.5rem;
+            border-radius: 0 8px 8px 0;
+        }
+
+        .idea-highlight p {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.25rem;
+            font-style: italic;
+            color: var(--gold-light);
+            margin: 0;
+        }
+
+        .idea-visual {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .idea-card {
+            background: linear-gradient(135deg, var(--velvet) 0%, var(--smoke) 100%);
+            border: 1px solid var(--gold-dark);
+            border-radius: 12px;
+            padding: 1.5rem;
+            display: flex;
+            align-items: flex-start;
+            gap: 1rem;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .idea-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(ellipse at top right, rgba(255,255,255,0.03) 0%, transparent 60%);
+            pointer-events: none;
+        }
+
+        .idea-card:hover {
+            border-color: var(--gold-light);
+            transform: translateX(8px);
+            box-shadow: 0 0 30px var(--gold-glow);
+        }
+
+        .idea-card-icon {
+            font-size: 2rem;
+            flex-shrink: 0;
+        }
+
+        .idea-card h4 {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.2rem;
+            color: var(--cream);
+            margin-bottom: 0.5rem;
+        }
+
+        .idea-card p {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            line-height: 1.6;
+            margin: 0;
+        }
+
+        /* Capabilities */
+        .capabilities-section {
+            background: linear-gradient(180deg, var(--velvet) 0%, var(--noir) 100%);
+        }
+
+        .capabilities-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1.5rem;
+        }
+
+        .capability-card {
+            background: linear-gradient(135deg, var(--velvet) 0%, var(--smoke) 100%);
+            border: 1px solid var(--slate);
+            border-radius: 12px;
+            padding: 1.75rem;
+            text-align: center;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .capability-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(ellipse at top right, rgba(255,255,255,0.03) 0%, transparent 60%);
+            pointer-events: none;
+        }
+
+        .capability-card:hover {
+            border-color: var(--gold);
+            transform: translateY(-4px);
+            box-shadow: 0 15px 50px rgba(0,0,0,0.3), 0 0 30px var(--gold-glow);
+        }
+
+        .capability-icon {
+            font-size: 2.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .capability-title {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.25rem;
+            color: var(--cream);
+            margin-bottom: 0.75rem;
+        }
+
+        .capability-desc {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            line-height: 1.6;
+        }
+
+        /* Two Economies */
+        .economies-section {
+            background: linear-gradient(180deg, var(--noir) 0%, #1A1408 50%, var(--noir) 100%);
+            position: relative;
+        }
+
+        .economies-section::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(ellipse at center, var(--gold-glow) 0%, transparent 60%);
+            opacity: 0.3;
+        }
+
+        .economies-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+            position: relative;
+        }
+
+        .economy-card {
+            background: linear-gradient(135deg, var(--velvet) 0%, var(--smoke) 100%);
+            border: 2px solid var(--slate);
+            border-radius: 16px;
+            padding: 2.5rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .economy-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(ellipse at top right, rgba(255,255,255,0.03) 0%, transparent 60%);
+            pointer-events: none;
+        }
+
+        .economy-card.extraction {
+            border-color: var(--emerald);
+        }
+
+        .economy-card.extraction:hover {
+            box-shadow: 0 0 40px rgba(46, 90, 76, 0.3);
+        }
+
+        .economy-card.preservation {
+            border-color: var(--gold);
+        }
+
+        .economy-card.preservation:hover {
+            box-shadow: 0 0 40px var(--gold-glow);
+        }
+
+        .economy-badge {
+            display: inline-block;
+            padding: 0.35rem 1rem;
+            border-radius: 20px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            margin-bottom: 1.5rem;
+        }
+
+        .economy-badge.extraction {
+            background: var(--emerald);
+            color: var(--cream);
+        }
+
+        .economy-badge.preservation {
+            background: var(--gold);
+            color: var(--noir);
+        }
+
+        .economy-title {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.75rem;
+            color: var(--cream);
+            margin-bottom: 1rem;
+        }
+
+        .economy-desc {
+            font-size: 0.95rem;
+            color: var(--champagne);
+            line-height: 1.8;
+            margin-bottom: 1.5rem;
+        }
+
+        .economy-flow {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+            padding: 1rem;
+            background: rgba(0,0,0,0.3);
+            border-radius: 8px;
+        }
+
+        .flow-step {
+            padding: 0.35rem 0.75rem;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+
+        .flow-step.stria { background: var(--emerald); color: var(--cream); }
+        .flow-step.core { background: var(--gold-dark); color: var(--cream); }
+        .flow-step.mt { background: var(--emerald); color: var(--cream); }
+        .flow-step.alchemy { background: var(--gold); color: var(--noir); }
+        .flow-step.nextheir { background: var(--burgundy); color: var(--cream); }
+        .flow-step.steward { background: var(--gold-light); color: var(--noir); }
+
+        .flow-arrow {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+
+        /* Who Uses CORE */
+        .users-section {
+            background: linear-gradient(180deg, var(--noir) 0%, var(--velvet) 100%);
+        }
+
+        .users-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1.5rem;
+        }
+
+        .user-card {
+            background: linear-gradient(135deg, var(--velvet) 0%, var(--gold-dark) 100%);
+            border: 1px solid var(--gold-dark);
+            border-radius: 12px;
+            padding: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 1.25rem;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .user-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(ellipse at top right, rgba(255,255,255,0.05) 0%, transparent 60%);
+            pointer-events: none;
+        }
+
+        .user-card:hover {
+            border-color: var(--gold-light);
+            transform: translateX(8px);
+            box-shadow: 0 0 30px var(--gold-glow);
+        }
+
+        .user-icon {
+            font-size: 2.5rem;
+            flex-shrink: 0;
+        }
+
+        .user-content h4 {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.25rem;
+            color: var(--cream);
+            margin-bottom: 0.35rem;
+        }
+
+        .user-content p {
+            font-size: 0.85rem;
+            color: var(--champagne);
+            opacity: 0.9;
+            line-height: 1.5;
+        }
+
+        /* Partner Network */
+        .partners-section {
+            background: linear-gradient(180deg, var(--velvet) 0%, #1A1408 50%, var(--noir) 100%);
+            position: relative;
+        }
+
+        .partners-section::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(ellipse at center, var(--gold-glow) 0%, transparent 60%);
+            opacity: 0.3;
+        }
+
+        .partners-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1.25rem;
+            position: relative;
+        }
+
+        .partner-card {
+            background: linear-gradient(135deg, var(--velvet) 0%, var(--smoke) 100%);
+            border: 1px solid var(--gold-dark);
+            border-radius: 12px;
+            padding: 1.5rem;
+            text-align: center;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .partner-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(ellipse at top right, rgba(255,255,255,0.03) 0%, transparent 60%);
+            pointer-events: none;
+        }
+
+        .partner-card:hover {
+            border-color: var(--gold-light);
+            transform: translateY(-4px);
+            box-shadow: 0 15px 50px rgba(0,0,0,0.3), 0 0 30px var(--gold-glow);
+        }
+
+        .partner-emoji {
+            font-size: 2rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .partner-name {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.1rem;
+            color: var(--cream);
+            margin-bottom: 0.5rem;
+        }
+
+        .partner-desc {
+            font-size: 0.75rem;
+            color: var(--champagne);
+            opacity: 0.8;
+            line-height: 1.5;
+        }
+
+        /* Technical */
+        .technical-section {
+            background: var(--noir);
+        }
+
+        .technical-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1rem;
+        }
+
+        .tech-card {
+            background: linear-gradient(135deg, var(--smoke) 0%, var(--slate) 100%);
+            border: 1px solid var(--slate);
+            border-radius: 10px;
+            padding: 1.25rem;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        .tech-card:hover {
+            border-color: var(--gold-dark);
+            transform: translateY(-2px);
+        }
+
+        .tech-icon {
+            font-size: 1.5rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .tech-name {
+            font-size: 0.8rem;
+            color: var(--cream);
+            font-weight: 500;
+            margin-bottom: 0.25rem;
+        }
+
+        .tech-desc {
+            font-size: 0.65rem;
+            color: var(--text-muted);
+        }
+
+        /* Ecosystem Connection */
+        .ecosystem-section {
+            background: var(--noir);
+            padding: 4rem 2rem;
+            text-align: center;
+        }
+
+        .ecosystem-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 1rem 2rem;
+            background: linear-gradient(135deg, var(--velvet) 0%, var(--smoke) 100%);
+            border: 1px solid var(--gold-dark);
+            border-radius: 8px;
+            margin-bottom: 1.5rem;
+        }
+
+        .ecosystem-badge-icon {
+            width: 36px;
+            height: 36px;
+            background: linear-gradient(135deg, var(--gold-light) 0%, var(--gold) 100%);
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            color: var(--noir);
+            font-size: 0.8rem;
+        }
+
+        .ecosystem-badge-text {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        .ecosystem-badge-text strong {
+            color: var(--gold-light);
+        }
+
+        .ecosystem-tagline {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.5rem;
+            color: var(--cream);
+            font-style: italic;
+            max-width: 700px;
+            margin: 0 auto 2rem;
+        }
+
+        .ecosystem-link {
+            color: var(--gold-light);
+            text-decoration: none;
+            font-size: 0.9rem;
+            transition: color 0.3s;
+        }
+
+        .ecosystem-link:hover {
+            color: var(--cream);
+        }
+
+        /* Onboarding Section */
+        .onboard-section {
+            background: linear-gradient(180deg, var(--noir) 0%, var(--velvet) 100%);
+        }
+
+        .onboard-paths {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1.5rem;
+            margin-bottom: 3rem;
+        }
+
+        .onboard-path {
+            background: linear-gradient(135deg, var(--velvet) 0%, var(--smoke) 100%);
+            border: 2px solid var(--slate);
+            border-radius: 16px;
+            padding: 2rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .onboard-path::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(ellipse at top right, rgba(255,255,255,0.03) 0%, transparent 60%);
+            pointer-events: none;
+        }
+
+        .onboard-path:hover, .onboard-path.active {
+            border-color: var(--gold);
+            transform: translateY(-4px);
+            box-shadow: 0 15px 50px rgba(0,0,0,0.3), 0 0 30px var(--gold-glow);
+        }
+
+        .onboard-path.active {
+            background: linear-gradient(135deg, var(--velvet) 0%, var(--gold-dark) 100%);
+        }
+
+        .onboard-path-icon {
+            font-size: 2.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .onboard-path-title {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.5rem;
+            color: var(--cream);
+            margin-bottom: 0.5rem;
+        }
+
+        .onboard-path-desc {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            line-height: 1.5;
+        }
+
+        /* Forms */
+        .onboard-form-container {
+            display: none;
+            max-width: 700px;
+            margin: 0 auto;
+        }
+
+        .onboard-form-container.active {
+            display: block;
+        }
+
+        .form-card {
+            background: linear-gradient(135deg, var(--velvet) 0%, var(--smoke) 100%);
+            border: 1px solid var(--gold-dark);
+            border-radius: 16px;
+            padding: 2.5rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .form-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(ellipse at top right, rgba(255,255,255,0.03) 0%, transparent 60%);
+            pointer-events: none;
+        }
+
+        .form-header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+
+        .form-header h3 {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.75rem;
+            color: var(--cream);
+            margin-bottom: 0.5rem;
+        }
+
+        .form-header p {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+        }
+
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 0.85rem;
+            color: var(--cream);
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+        }
+
+        .form-label .required {
+            color: var(--gold-light);
+        }
+
+        .form-input, .form-select, .form-textarea {
+            width: 100%;
+            padding: 0.875rem 1rem;
+            background: var(--noir);
+            border: 1px solid var(--slate);
+            border-radius: 8px;
+            color: var(--cream);
+            font-size: 0.95rem;
+            font-family: 'Montserrat', sans-serif;
+            transition: all 0.3s ease;
+        }
+
+        .form-input:focus, .form-select:focus, .form-textarea:focus {
+            outline: none;
+            border-color: var(--gold);
+            box-shadow: 0 0 20px var(--gold-glow);
+        }
+
+        .form-input::placeholder, .form-textarea::placeholder {
+            color: var(--text-muted);
+        }
+
+        .form-textarea {
+            min-height: 120px;
+            resize: vertical;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+        }
+
+        .form-hint {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-top: 0.35rem;
+        }
+
+        /* Checkbox group */
+        .checkbox-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        .checkbox-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.75rem;
+            padding: 0.75rem 1rem;
+            background: rgba(0,0,0,0.2);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .checkbox-item:hover {
+            background: rgba(212, 175, 55, 0.1);
+        }
+
+        .checkbox-item input {
+            margin-top: 0.2rem;
+            accent-color: var(--gold);
+        }
+
+        .checkbox-label {
+            flex: 1;
+        }
+
+        .checkbox-label strong {
+            display: block;
+            font-size: 0.9rem;
+            color: var(--cream);
+            margin-bottom: 0.15rem;
+        }
+
+        .checkbox-label span {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        /* STRIA check */
+        .stria-check {
+            background: linear-gradient(135deg, var(--velvet) 0%, var(--emerald-dark) 100%);
+            border: 1px solid var(--emerald);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .stria-check-header {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        .stria-check-icon {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, var(--emerald) 0%, var(--emerald-light) 100%);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            color: var(--cream);
+        }
+
+        .stria-check-title {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.1rem;
+            color: var(--cream);
+        }
+
+        .stria-options {
+            display: flex;
+            gap: 1rem;
+        }
+
+        .stria-option {
+            flex: 1;
+            padding: 0.75rem 1rem;
+            background: rgba(0,0,0,0.3);
+            border: 1px solid var(--slate);
+            border-radius: 8px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-size: 0.85rem;
+            color: var(--cream);
+        }
+
+        .stria-option:hover {
+            border-color: var(--emerald-light);
+        }
+
+        .stria-option.selected {
+            border-color: var(--emerald-light);
+            background: var(--emerald);
+        }
+
+        .stria-redirect {
+            display: none;
+            margin-top: 1rem;
+            padding: 1rem;
+            background: rgba(0,0,0,0.3);
+            border-radius: 8px;
+        }
+
+        .stria-redirect.show {
+            display: block;
+        }
+
+        .stria-redirect p {
+            font-size: 0.85rem;
+            color: var(--champagne);
+            margin-bottom: 0.75rem;
+        }
+
+        .stria-redirect a {
+            display: inline-block;
+            padding: 0.5rem 1rem;
+            background: var(--emerald);
+            color: var(--cream);
+            text-decoration: none;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            transition: all 0.2s ease;
+        }
+
+        .stria-redirect a:hover {
+            background: var(--emerald-light);
+        }
+
+        /* File upload */
+        .file-upload {
+            border: 2px dashed var(--slate);
+            border-radius: 12px;
+            padding: 2rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .file-upload:hover {
+            border-color: var(--gold-dark);
+            background: rgba(212, 175, 55, 0.05);
+        }
+
+        .file-upload-icon {
+            font-size: 2rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .file-upload-text {
+            font-size: 0.9rem;
+            color: var(--cream);
+            margin-bottom: 0.25rem;
+        }
+
+        .file-upload-hint {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        /* Steps indicator */
+        .form-steps {
+            display: flex;
+            justify-content: center;
+            gap: 0.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .form-step {
+            width: 40px;
+            height: 4px;
+            background: var(--slate);
+            border-radius: 2px;
+            transition: all 0.3s ease;
+        }
+
+        .form-step.active {
+            background: var(--gold);
+        }
+
+        .form-step.complete {
+            background: var(--gold-light);
+        }
+
+        /* Form navigation */
+        .form-nav {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 2rem;
+            padding-top: 1.5rem;
+            border-top: 1px solid var(--slate);
+        }
+
+        .form-nav-back {
+            padding: 0.75rem 1.5rem;
+            background: transparent;
+            border: 1px solid var(--slate);
+            border-radius: 6px;
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .form-nav-back:hover {
+            border-color: var(--gold-dark);
+            color: var(--cream);
+        }
+
+        .form-nav-next {
+            padding: 0.75rem 2rem;
+            background: linear-gradient(135deg, var(--gold-dark) 0%, var(--gold) 100%);
+            border: none;
+            border-radius: 6px;
+            color: var(--noir);
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 0 20px var(--gold-glow);
+        }
+
+        .form-nav-next:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 30px var(--gold-glow);
+        }
+
+        /* Success state */
+        .form-success {
+            display: none;
+            text-align: center;
+            padding: 3rem 2rem;
+        }
+
+        .form-success.show {
+            display: block;
+        }
+
+        .form-success-icon {
+            font-size: 4rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .form-success h3 {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 2rem;
+            color: var(--cream);
+            margin-bottom: 1rem;
+        }
+
+        .form-success p {
+            font-size: 1rem;
+            color: var(--champagne);
+            margin-bottom: 0.5rem;
+        }
+
+        .form-success .next-steps {
+            margin-top: 2rem;
+            padding: 1.5rem;
+            background: rgba(0,0,0,0.3);
+            border-radius: 12px;
+            text-align: left;
+        }
+
+        .form-success .next-steps h4 {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.25rem;
+            color: var(--gold-light);
+            margin-bottom: 1rem;
+        }
+
+        .form-success .next-steps ul {
+            list-style: none;
+        }
+
+        .form-success .next-steps li {
+            padding: 0.5rem 0;
+            font-size: 0.9rem;
+            color: var(--cream);
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .form-success .next-steps li::before {
+            content: '→';
+            color: var(--gold-light);
+        }
+
+        @media (max-width: 900px) {
+            .onboard-paths {
+                grid-template-columns: 1fr;
+            }
+
+            .form-row {
+                grid-template-columns: 1fr;
+            }
+
+            .stria-options {
+                flex-direction: column;
+            }
+        }
+
+        /* Footer */
+        .footer {
+            background: var(--noir);
+            padding: 3rem 2rem;
+            text-align: center;
+            border-top: 1px solid var(--gold-dark);
+            position: relative;
+        }
+
+        .footer::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: linear-gradient(to right, transparent, var(--gold-light), transparent);
+        }
+
+        .footer-logo {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.5rem;
+            color: var(--cream);
+            margin-bottom: 0.5rem;
+            letter-spacing: 0.1em;
+        }
+
+        .footer-tagline {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            font-style: italic;
+            margin-bottom: 1.5rem;
+        }
+
+        .footer-links {
+            display: flex;
+            justify-content: center;
+            gap: 2rem;
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+        }
+
+        .footer-link {
+            font-size: 0.75rem;
+            color: var(--gold-light);
+            text-decoration: none;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            transition: color 0.3s;
+        }
+
+        .footer-link:hover {
+            color: var(--cream);
+        }
+
+        .footer-bottom {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+        }
+
+        /* Responsive */
+        @media (max-width: 1000px) {
+            .idea-grid { grid-template-columns: 1fr; }
+            .capabilities-grid { grid-template-columns: repeat(2, 1fr); }
+            .economies-grid { grid-template-columns: 1fr; }
+            .users-grid { grid-template-columns: 1fr; }
+            .partners-grid { grid-template-columns: repeat(2, 1fr); }
+            .technical-grid { grid-template-columns: repeat(2, 1fr); }
+        }
+
+        @media (max-width: 768px) {
+            .header-content { flex-direction: column; gap: 1rem; }
+            .nav { flex-wrap: wrap; justify-content: center; }
+            .capabilities-grid { grid-template-columns: 1fr; }
+            .partners-grid { grid-template-columns: 1fr; }
+            .technical-grid { grid-template-columns: 1fr; }
+            .footer-links { flex-direction: column; gap: 1rem; }
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <div class="header-content">
+            <div class="logo-section">
+                <div class="logo">◈</div>
+                <div class="branding">
+                    <h1>CORE</h1>
+                    <p class="subtitle">The Tokenization Engine</p>
+                </div>
+            </div>
+            <nav class="nav">
+                <button class="nav-btn active" onclick="showTab('overview')">Overview</button>
+                <button class="nav-btn" onclick="showTab('capabilities')">Capabilities</button>
+                <button class="nav-btn" onclick="showTab('economies')">Two Economies</button>
+                <button class="nav-btn" onclick="showTab('partners')">Partners</button>
+                <button class="nav-btn" onclick="showTab('onboard')" style="background: linear-gradient(135deg, var(--gold-dark) 0%, var(--gold) 100%); color: var(--noir);">Get Started</button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Hero -->
+    <section class="hero">
+        <div class="hero-content">
+            <span class="hero-badge">Element United Ecosystem</span>
+            <h1 class="hero-title">The <em>Tokenization</em> Engine</h1>
+            <p class="hero-subtitle">CORE creates immutable digital records for physical assets — mined or unmined. The blockchain layer that turns verification into value, and stewardship into reward.</p>
+            <p class="hero-statement">"What stays in the ground can still be worth something."</p>
+            <div class="hero-cta">
+                <button class="btn-primary" onclick="showTab('onboard')">Get Started</button>
+                <button class="btn-secondary" onclick="showTab('economies')">The Preservation Economy</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Overview Tab -->
+    <div id="overview-tab" class="tab-content active">
+        <!-- The Idea -->
+        <section class="section idea-section">
+            <div class="container">
+                <div class="idea-grid">
+                    <div class="idea-content">
+                        <h3>Not just <em>extracted</em> assets.<br>Also <em>preserved</em> ones.</h3>
+                        <p>Traditional systems only value what's pulled from the ground. CORE changes that. By tokenizing in-ground assets, we create a preservation economy — where keeping resources untouched becomes economically viable.</p>
+                        <p>Land stewards. Indigenous communities. Conservation zones. All can now capture value from what they choose NOT to extract.</p>
+                        <div class="idea-highlight">
+                            <p>"CORE doesn't just record what was mined. It records what was saved."</p>
+                        </div>
+                    </div>
+                    <div class="idea-visual">
+                        <div class="idea-card">
+                            <div class="idea-card-icon">⛏️</div>
+                            <div>
+                                <h4>Mined Assets</h4>
+                                <p>Tokenized at extraction. Chain of custody from STRIA flows into immutable CORE records.</p>
+                            </div>
+                        </div>
+                        <div class="idea-card">
+                            <div class="idea-card-icon">🌍</div>
+                            <div>
+                                <h4>Unmined Assets</h4>
+                                <p>In-ground valuation. Certified reserves become tokenized value without extraction.</p>
+                            </div>
+                        </div>
+                        <div class="idea-card">
+                            <div class="idea-card-icon">🎨</div>
+                            <div>
+                                <h4>Digital Goods</h4>
+                                <p>NFTs, certificates, digital twins. CORE is the infrastructure for verified digital ownership.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Who Uses CORE -->
+        <section class="section users-section">
+            <div class="container">
+                <div class="section-header">
+                    <p class="section-label">Built For</p>
+                    <h2 class="section-title">Who Uses CORE</h2>
+                </div>
+
+                <div class="users-grid">
+                    <div class="user-card" onclick="showTab('onboard')" style="cursor: pointer;">
+                        <span class="user-icon">🌱</span>
+                        <div class="user-content">
+                            <h4>Land Stewards</h4>
+                            <p>Tokenize unmined assets. Earn from preservation. Prove stewardship value without extraction.</p>
+                        </div>
+                    </div>
+                    <div class="user-card" onclick="showTab('onboard')" style="cursor: pointer;">
+                        <span class="user-icon">🪶</span>
+                        <div class="user-content">
+                            <h4>Indigenous Communities</h4>
+                            <p>Preserve sacred lands while capturing economic value. Sovereignty meets the preservation economy.</p>
+                        </div>
+                    </div>
+                    <div class="user-card" onclick="showTab('onboard')" style="cursor: pointer;">
+                        <span class="user-icon">💻</span>
+                        <div class="user-content">
+                            <h4>Blockchain Developers</h4>
+                            <p>Build on CORE. APIs, SDKs, smart contracts. The infrastructure layer for verified assets.</p>
+                        </div>
+                    </div>
+                    <div class="user-card" onclick="showTab('onboard')" style="cursor: pointer;">
+                        <span class="user-icon">🖼️</span>
+                        <div class="user-content">
+                            <h4>Digital Goods Buyers</h4>
+                            <p>Verified ownership. Provenance-backed NFTs. Digital twins with real-world anchors.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="text-align: center; margin-top: 3rem;">
+                    <button class="btn-primary" onclick="showTab('onboard')" style="font-size: 1rem; padding: 1rem 3rem;">Get Started with CORE →</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Ecosystem Connection -->
+        <section class="ecosystem-section">
+            <div class="container">
+                <div class="ecosystem-badge">
+                    <div class="ecosystem-badge-icon">EU</div>
+                    <div class="ecosystem-badge-text">Part of the <strong>Element United</strong> ecosystem</div>
+                </div>
+                <p class="ecosystem-tagline">"STRIA verifies. CORE tokenizes. MineralTrace connects. Alchemy transforms. NextHeir preserves."</p>
+                <a href="#" class="ecosystem-link">Explore the full ecosystem →</a>
+            </div>
+        </section>
+    </div>
+
+    <!-- Capabilities Tab -->
+    <div id="capabilities-tab" class="tab-content">
+        <section class="section capabilities-section">
+            <div class="container">
+                <div class="section-header">
+                    <p class="section-label">What CORE Does</p>
+                    <h2 class="section-title">Capabilities</h2>
+                    <p class="section-subtitle">The tokenization infrastructure for the Element United ecosystem</p>
+                </div>
+
+                <div class="capabilities-grid">
+                    <div class="capability-card">
+                        <div class="capability-icon">🔗</div>
+                        <h4 class="capability-title">Asset Tokenization</h4>
+                        <p class="capability-desc">Turn physical assets into blockchain-verified tokens. Mined materials, unmined reserves, certified goods.</p>
+                    </div>
+                    <div class="capability-card">
+                        <div class="capability-icon">📜</div>
+                        <h4 class="capability-title">Immutable Records</h4>
+                        <p class="capability-desc">Blockchain-based chain of custody. Every transaction, transfer, and transformation recorded permanently.</p>
+                    </div>
+                    <div class="capability-card">
+                        <div class="capability-icon">⛰️</div>
+                        <h4 class="capability-title">In-Ground Valuation</h4>
+                        <p class="capability-desc">Certified reserves tokenized before extraction. Value captured from what stays in the ground.</p>
+                    </div>
+                    <div class="capability-card">
+                        <div class="capability-icon">🎁</div>
+                        <h4 class="capability-title">Digital Goods</h4>
+                        <p class="capability-desc">NFTs, certificates, digital twins. Verified digital ownership backed by real-world provenance.</p>
+                    </div>
+                    <div class="capability-card">
+                        <div class="capability-icon">🏆</div>
+                        <h4 class="capability-title">Stewardship Rewards</h4>
+                        <p class="capability-desc">Incentive structures for preservation. Land stewards earn from protecting, not just extracting.</p>
+                    </div>
+                    <div class="capability-card">
+                        <div class="capability-icon">🔌</div>
+                        <h4 class="capability-title">API Infrastructure</h4>
+                        <p class="capability-desc">Developer tools. SDKs. Smart contract templates. Build on CORE.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Technical -->
+        <section class="section technical-section">
+            <div class="container">
+                <div class="section-header">
+                    <p class="section-label">Under the Hood</p>
+                    <h2 class="section-title">Technical Foundation</h2>
+                </div>
+
+                <div class="technical-grid">
+                    <div class="tech-card">
+                        <div class="tech-icon">⛓️</div>
+                        <div class="tech-name">Multi-Chain</div>
+                        <div class="tech-desc">Chain-agnostic architecture</div>
+                    </div>
+                    <div class="tech-card">
+                        <div class="tech-icon">🔐</div>
+                        <div class="tech-name">Zero-Knowledge</div>
+                        <div class="tech-desc">Privacy-preserving proofs</div>
+                    </div>
+                    <div class="tech-card">
+                        <div class="tech-icon">📡</div>
+                        <div class="tech-name">Oracle Network</div>
+                        <div class="tech-desc">Real-world data feeds</div>
+                    </div>
+                    <div class="tech-card">
+                        <div class="tech-icon">📝</div>
+                        <div class="tech-name">Smart Contracts</div>
+                        <div class="tech-desc">Automated compliance</div>
+                    </div>
+                    <div class="tech-card">
+                        <div class="tech-icon">🗄️</div>
+                        <div class="tech-name">IPFS Storage</div>
+                        <div class="tech-desc">Decentralized data</div>
+                    </div>
+                    <div class="tech-card">
+                        <div class="tech-icon">🔑</div>
+                        <div class="tech-name">DID Support</div>
+                        <div class="tech-desc">Decentralized identity</div>
+                    </div>
+                    <div class="tech-card">
+                        <div class="tech-icon">⚡</div>
+                        <div class="tech-name">Layer 2</div>
+                        <div class="tech-desc">Scalable transactions</div>
+                    </div>
+                    <div class="tech-card">
+                        <div class="tech-icon">🌿</div>
+                        <div class="tech-name">Carbon Neutral</div>
+                        <div class="tech-desc">Green blockchain ops</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- Two Economies Tab -->
+    <div id="economies-tab" class="tab-content">
+        <section class="section economies-section">
+            <div class="container">
+                <div class="section-header">
+                    <p class="section-label">The Big Idea</p>
+                    <h2 class="section-title">Two Economies. One System.</h2>
+                    <p class="section-subtitle">CORE enables both paths — extraction and preservation — with equal economic validity</p>
+                </div>
+
+                <div class="economies-grid">
+                    <div class="economy-card extraction">
+                        <span class="economy-badge extraction">Extraction Path</span>
+                        <h3 class="economy-title">Mine → Market → Memory</h3>
+                        <p class="economy-desc">The traditional path. Resources are extracted, verified by STRIA, tokenized by CORE, traded on MineralTrace, transformed by Alchemy, and preserved by NextHeir. Full provenance from ground to grandchildren.</p>
+                        <div class="economy-flow">
+                            <span class="flow-step stria">STRIA</span>
+                            <span class="flow-arrow">→</span>
+                            <span class="flow-step core">CORE</span>
+                            <span class="flow-arrow">→</span>
+                            <span class="flow-step mt">MineralTrace</span>
+                            <span class="flow-arrow">→</span>
+                            <span class="flow-step alchemy">Alchemy</span>
+                            <span class="flow-arrow">→</span>
+                            <span class="flow-step nextheir">NextHeir</span>
+                        </div>
+                    </div>
+                    <div class="economy-card preservation">
+                        <span class="economy-badge preservation">Preservation Path</span>
+                        <h3 class="economy-title">Land → Value → Stewardship</h3>
+                        <p class="economy-desc">The new path. In-ground assets are certified by STRIA, tokenized by CORE, and held in stewardship. Value accrues from preservation, not extraction. Land stewards earn without digging.</p>
+                        <div class="economy-flow">
+                            <span class="flow-step stria">STRIA</span>
+                            <span class="flow-arrow">→</span>
+                            <span class="flow-step core">CORE</span>
+                            <span class="flow-arrow">→</span>
+                            <span class="flow-step steward">Stewardship Value</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- Partners Tab -->
+    <div id="partners-tab" class="tab-content">
+        <section class="section partners-section">
+            <div class="container">
+                <div class="section-header">
+                    <p class="section-label">CORE Network</p>
+                    <h2 class="section-title">Partner Network</h2>
+                    <p class="section-subtitle">Who builds on and plugs into CORE</p>
+                </div>
+
+                <div class="partners-grid">
+                    <div class="partner-card">
+                        <div class="partner-emoji">🌱</div>
+                        <h4 class="partner-name">Land Stewards</h4>
+                        <p class="partner-desc">Tokenize unmined assets. Earn from preservation without extraction.</p>
+                    </div>
+                    <div class="partner-card">
+                        <div class="partner-emoji">🪶</div>
+                        <h4 class="partner-name">Indigenous Communities</h4>
+                        <p class="partner-desc">Preserve sacred lands. Capture value. Maintain sovereignty.</p>
+                    </div>
+                    <div class="partner-card">
+                        <div class="partner-emoji">💻</div>
+                        <h4 class="partner-name">Blockchain Developers</h4>
+                        <p class="partner-desc">Build on CORE. APIs, SDKs, smart contracts.</p>
+                    </div>
+                    <div class="partner-card">
+                        <div class="partner-emoji">🌳</div>
+                        <h4 class="partner-name">Conservation Orgs</h4>
+                        <p class="partner-desc">Quantify preservation value. Fund protection through tokenization.</p>
+                    </div>
+                    <div class="partner-card">
+                        <div class="partner-emoji">🎨</div>
+                        <h4 class="partner-name">Digital Creators</h4>
+                        <p class="partner-desc">Provenance-backed NFTs. Real-world anchored digital goods.</p>
+                    </div>
+                    <div class="partner-card">
+                        <div class="partner-emoji">🔧</div>
+                        <h4 class="partner-name">Tech Platforms</h4>
+                        <p class="partner-desc">Integrate CORE. White-label tokenization infrastructure.</p>
+                    </div>
+                    <div class="partner-card">
+                        <div class="partner-emoji">🏦</div>
+                        <h4 class="partner-name">Green Finance</h4>
+                        <p class="partner-desc">Tokenized preservation credits. New asset class for ESG portfolios.</p>
+                    </div>
+                    <div class="partner-card">
+                        <div class="partner-emoji">📊</div>
+                        <h4 class="partner-name">Data Providers</h4>
+                        <p class="partner-desc">Oracle networks. Real-world data feeds for on-chain assets.</p>
+                    </div>
+                    <div class="partner-card">
+                        <div class="partner-emoji">🤝</div>
+                        <h4 class="partner-name">White Label Partners</h4>
+                        <p class="partner-desc">Your brand. Our tokenization. CORE under the hood.</p>
+                    </div>
+                </div>
+
+                <div style="text-align: center; margin-top: 3rem; position: relative;">
+                    <button class="btn-primary" onclick="showTab('onboard')" style="font-size: 1rem; padding: 1rem 3rem;">Become a Partner →</button>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- Get Started Tab -->
+    <div id="onboard-tab" class="tab-content">
+        <section class="section onboard-section">
+            <div class="container">
+                <div class="section-header">
+                    <p class="section-label">Get Started</p>
+                    <h2 class="section-title">How Will You Use CORE?</h2>
+                    <p class="section-subtitle">Select your path to begin onboarding</p>
+                </div>
+
+                <!-- Path Selection -->
+                <div class="onboard-paths">
+                    <div class="onboard-path" onclick="selectPath('steward')">
+                        <div class="onboard-path-icon">🌱</div>
+                        <h3 class="onboard-path-title">Land Steward</h3>
+                        <p class="onboard-path-desc">Tokenize in-ground assets. Earn from preservation without extraction.</p>
+                    </div>
+                    <div class="onboard-path" onclick="selectPath('developer')">
+                        <div class="onboard-path-icon">💻</div>
+                        <h3 class="onboard-path-title">Developer</h3>
+                        <p class="onboard-path-desc">Build on CORE. Get API access, SDKs, and smart contract templates.</p>
+                    </div>
+                    <div class="onboard-path" onclick="selectPath('partner')">
+                        <div class="onboard-path-icon">🤝</div>
+                        <h3 class="onboard-path-title">Partner</h3>
+                        <p class="onboard-path-desc">Integrate CORE. Conservation orgs, tech platforms, green finance.</p>
+                    </div>
+                </div>
+
+                <!-- Land Steward Form -->
+                <div id="steward-form" class="onboard-form-container">
+                    <div class="form-card">
+                        <div class="form-steps">
+                            <div class="form-step active" id="step-1"></div>
+                            <div class="form-step" id="step-2"></div>
+                            <div class="form-step" id="step-3"></div>
+                        </div>
+
+                        <!-- Step 1: STRIA Check -->
+                        <div id="steward-step-1" class="form-step-content">
+                            <div class="form-header">
+                                <h3>Land Steward Onboarding</h3>
+                                <p>Let's verify your asset certification status</p>
+                            </div>
+
+                            <div class="stria-check">
+                                <div class="stria-check-header">
+                                    <div class="stria-check-icon">S</div>
+                                    <div class="stria-check-title">STRIA Certification Required</div>
+                                </div>
+                                <p style="font-size: 0.85rem; color: var(--champagne); margin-bottom: 1rem;">CORE tokenizes assets verified by STRIA. Is your land or resource certified?</p>
+                                <div class="stria-options">
+                                    <div class="stria-option" onclick="selectStria('yes', this)">Yes, I have STRIA certification</div>
+                                    <div class="stria-option" onclick="selectStria('pending', this)">Certification in progress</div>
+                                    <div class="stria-option" onclick="selectStria('no', this)">Not yet certified</div>
+                                </div>
+                                <div id="stria-redirect" class="stria-redirect">
+                                    <p>No problem. You'll need STRIA certification before tokenizing on CORE. Start your certification application:</p>
+                                    <a href="stria-registry.html">Apply for STRIA Certification →</a>
+                                </div>
+                            </div>
+
+                            <div id="stria-continue" style="display: none;">
+                                <div class="form-group">
+                                    <label class="form-label">STRIA Certificate ID <span class="required">*</span></label>
+                                    <input type="text" class="form-input" placeholder="e.g., STRIA-2024-001">
+                                    <p class="form-hint">Found on your STRIA certification documentation</p>
+                                </div>
+
+                                <div class="form-nav">
+                                    <div></div>
+                                    <button class="form-nav-next" onclick="nextStep('steward', 2)">Continue →</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Step 2: Asset Details -->
+                        <div id="steward-step-2" class="form-step-content" style="display: none;">
+                            <div class="form-header">
+                                <h3>Asset Details</h3>
+                                <p>Tell us about the land and resources</p>
+                            </div>
+
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label class="form-label">Land Area <span class="required">*</span></label>
+                                    <input type="text" class="form-input" placeholder="e.g., 500 hectares">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Location <span class="required">*</span></label>
+                                    <input type="text" class="form-input" placeholder="Region, Country">
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <label class="form-label">In-Ground Resources <span class="required">*</span></label>
+                                <div class="checkbox-group">
+                                    <label class="checkbox-item">
+                                        <input type="checkbox">
+                                        <div class="checkbox-label">
+                                            <strong>Precious Metals</strong>
+                                            <span>Gold, silver, platinum, palladium</span>
+                                        </div>
+                                    </label>
+                                    <label class="checkbox-item">
+                                        <input type="checkbox">
+                                        <div class="checkbox-label">
+                                            <strong>Base Metals</strong>
+                                            <span>Copper, zinc, iron, nickel</span>
+                                        </div>
+                                    </label>
+                                    <label class="checkbox-item">
+                                        <input type="checkbox">
+                                        <div class="checkbox-label">
+                                            <strong>Critical Minerals</strong>
+                                            <span>Lithium, cobalt, rare earths</span>
+                                        </div>
+                                    </label>
+                                    <label class="checkbox-item">
+                                        <input type="checkbox">
+                                        <div class="checkbox-label">
+                                            <strong>Gemstones</strong>
+                                            <span>Diamonds, emeralds, sapphires</span>
+                                        </div>
+                                    </label>
+                                    <label class="checkbox-item">
+                                        <input type="checkbox">
+                                        <div class="checkbox-label">
+                                            <strong>Carbon / Ecosystem Value</strong>
+                                            <span>Forest carbon, biodiversity credits</span>
+                                        </div>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <label class="form-label">Stewardship Intent <span class="required">*</span></label>
+                                <select class="form-select">
+                                    <option value="">Select your primary goal...</option>
+                                    <option value="preserve">Full preservation (no extraction)</option>
+                                    <option value="limited">Limited extraction with preservation</option>
+                                    <option value="future">Future extraction (hold for now)</option>
+                                    <option value="carbon">Carbon credits + preservation</option>
+                                </select>
+                            </div>
+
+                            <div class="form-nav">
+                                <button class="form-nav-back" onclick="prevStep('steward', 1)">← Back</button>
+                                <button class="form-nav-next" onclick="nextStep('steward', 3)">Continue →</button>
+                            </div>
+                        </div>
+
+                        <!-- Step 3: Documentation -->
+                        <div id="steward-step-3" class="form-step-content" style="display: none;">
+                            <div class="form-header">
+                                <h3>Documentation</h3>
+                                <p>Upload supporting documents for verification</p>
+                            </div>
+
+                            <div class="form-group">
+                                <label class="form-label">Land Title / Deed <span class="required">*</span></label>
+                                <div class="file-upload">
+                                    <div class="file-upload-icon">📄</div>
+                                    <div class="file-upload-text">Click to upload or drag and drop</div>
+                                    <div class="file-upload-hint">PDF, JPG, PNG up to 10MB</div>
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <label class="form-label">Resource Survey / 43-101 Report</label>
+                                <div class="file-upload">
+                                    <div class="file-upload-icon">📊</div>
+                                    <div class="file-upload-text">Click to upload or drag and drop</div>
+                                    <div class="file-upload-hint">Technical reports, geological surveys</div>
+                                </div>
+                            </div>
+
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label class="form-label">Contact Name <span class="required">*</span></label>
+                                    <input type="text" class="form-input" placeholder="Full name">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Email <span class="required">*</span></label>
+                                    <input type="email" class="form-input" placeholder="you@example.com">
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <label class="form-label">Additional Notes</label>
+                                <textarea class="form-textarea" placeholder="Indigenous heritage considerations, community stakeholders, special circumstances..."></textarea>
+                            </div>
+
+                            <div class="form-nav">
+                                <button class="form-nav-back" onclick="prevStep('steward', 2)">← Back</button>
+                                <button class="form-nav-next" onclick="submitForm('steward')">Submit Application →</button>
+                            </div>
+                        </div>
+
+                        <!-- Success -->
+                        <div id="steward-success" class="form-success">
+                            <div class="form-success-icon">✓</div>
+                            <h3>Application Submitted</h3>
+                            <p>Your land steward application has been received.</p>
+                            <p style="font-size: 0.85rem; color: var(--text-muted);">Reference: CORE-LS-2025-XXX</p>
+                            <div class="next-steps">
+                                <h4>What Happens Next</h4>
+                                <ul>
+                                    <li>We'll verify your STRIA certification (1-2 business days)</li>
+                                    <li>Our team reviews your documentation</li>
+                                    <li>You'll receive a tokenization proposal</li>
+                                    <li>Once approved, your assets go on-chain</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Developer Form -->
+                <div id="developer-form" class="onboard-form-container">
+                    <div class="form-card">
+                        <div class="form-header">
+                            <h3>Developer API Access</h3>
+                            <p>Get access to CORE infrastructure</p>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label class="form-label">Full Name <span class="required">*</span></label>
+                                <input type="text" class="form-input" placeholder="Your name">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Email <span class="required">*</span></label>
+                                <input type="email" class="form-input" placeholder="you@company.com">
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label class="form-label">Company / Organization</label>
+                                <input type="text" class="form-input" placeholder="Company name">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Role</label>
+                                <input type="text" class="form-input" placeholder="e.g., Lead Developer">
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">What are you building? <span class="required">*</span></label>
+                            <div class="checkbox-group">
+                                <label class="checkbox-item">
+                                    <input type="checkbox">
+                                    <div class="checkbox-label">
+                                        <strong>Asset Tokenization</strong>
+                                        <span>Tokenize physical assets on CORE</span>
+                                    </div>
+                                </label>
+                                <label class="checkbox-item">
+                                    <input type="checkbox">
+                                    <div class="checkbox-label">
+                                        <strong>Provenance Tracking</strong>
+                                        <span>Read chain of custody data</span>
+                                    </div>
+                                </label>
+                                <label class="checkbox-item">
+                                    <input type="checkbox">
+                                    <div class="checkbox-label">
+                                        <strong>Digital Goods / NFTs</strong>
+                                        <span>Create provenance-backed digital assets</span>
+                                    </div>
+                                </label>
+                                <label class="checkbox-item">
+                                    <input type="checkbox">
+                                    <div class="checkbox-label">
+                                        <strong>Smart Contract Integration</strong>
+                                        <span>Build automated workflows on CORE</span>
+                                    </div>
+                                </label>
+                                <label class="checkbox-item">
+                                    <input type="checkbox">
+                                    <div class="checkbox-label">
+                                        <strong>White Label Platform</strong>
+                                        <span>CORE infrastructure under your brand</span>
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">Describe your use case <span class="required">*</span></label>
+                            <textarea class="form-textarea" placeholder="What problem are you solving? How will you use CORE APIs?"></textarea>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">Expected Volume</label>
+                            <select class="form-select">
+                                <option value="">Select expected transaction volume...</option>
+                                <option value="dev">Development / Testing only</option>
+                                <option value="low">Low (< 1,000 transactions/month)</option>
+                                <option value="medium">Medium (1,000 - 10,000/month)</option>
+                                <option value="high">High (10,000 - 100,000/month)</option>
+                                <option value="enterprise">Enterprise (100,000+/month)</option>
+                            </select>
+                        </div>
+
+                        <div class="form-nav">
+                            <div></div>
+                            <button class="form-nav-next" onclick="submitForm('developer')">Request API Access →</button>
+                        </div>
+
+                        <!-- Success -->
+                        <div id="developer-success" class="form-success">
+                            <div class="form-success-icon">🔑</div>
+                            <h3>API Request Submitted</h3>
+                            <p>We'll review your application and get back to you.</p>
+                            <div class="next-steps">
+                                <h4>What Happens Next</h4>
+                                <ul>
+                                    <li>Application review (1-3 business days)</li>
+                                    <li>You'll receive sandbox API credentials</li>
+                                    <li>Access to developer documentation</li>
+                                    <li>Invitation to developer Discord</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Partner Form -->
+                <div id="partner-form" class="onboard-form-container">
+                    <div class="form-card">
+                        <div class="form-header">
+                            <h3>Partnership Inquiry</h3>
+                            <p>Integrate CORE into your organization</p>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label class="form-label">Organization Name <span class="required">*</span></label>
+                                <input type="text" class="form-input" placeholder="Organization name">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Website</label>
+                                <input type="url" class="form-input" placeholder="https://...">
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">Organization Type <span class="required">*</span></label>
+                            <select class="form-select">
+                                <option value="">Select type...</option>
+                                <option value="conservation">Conservation Organization</option>
+                                <option value="indigenous">Indigenous Community / Tribal Council</option>
+                                <option value="tech">Technology Platform</option>
+                                <option value="finance">Green Finance / ESG Investment</option>
+                                <option value="ngo">NGO / Non-Profit</option>
+                                <option value="government">Government Agency</option>
+                                <option value="corporate">Corporate / Enterprise</option>
+                                <option value="other">Other</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">Partnership Interest <span class="required">*</span></label>
+                            <div class="checkbox-group">
+                                <label class="checkbox-item">
+                                    <input type="checkbox">
+                                    <div class="checkbox-label">
+                                        <strong>Preservation Tokenization</strong>
+                                        <span>Tokenize protected lands and resources</span>
+                                    </div>
+                                </label>
+                                <label class="checkbox-item">
+                                    <input type="checkbox">
+                                    <div class="checkbox-label">
+                                        <strong>Data Integration</strong>
+                                        <span>Feed data into CORE or consume CORE data</span>
+                                    </div>
+                                </label>
+                                <label class="checkbox-item">
+                                    <input type="checkbox">
+                                    <div class="checkbox-label">
+                                        <strong>White Label</strong>
+                                        <span>CORE infrastructure under your brand</span>
+                                    </div>
+                                </label>
+                                <label class="checkbox-item">
+                                    <input type="checkbox">
+                                    <div class="checkbox-label">
+                                        <strong>Research / Pilot</strong>
+                                        <span>Explore use cases together</span>
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label class="form-label">Contact Name <span class="required">*</span></label>
+                                <input type="text" class="form-input" placeholder="Your name">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Contact Email <span class="required">*</span></label>
+                                <input type="email" class="form-input" placeholder="you@organization.org">
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">Tell us about your goals</label>
+                            <textarea class="form-textarea" placeholder="What are you hoping to achieve with CORE? Any specific challenges you're facing?"></textarea>
+                        </div>
+
+                        <div class="form-nav">
+                            <div></div>
+                            <button class="form-nav-next" onclick="submitForm('partner')">Submit Inquiry →</button>
+                        </div>
+
+                        <!-- Success -->
+                        <div id="partner-success" class="form-success">
+                            <div class="form-success-icon">🤝</div>
+                            <h3>Inquiry Received</h3>
+                            <p>Our partnerships team will be in touch soon.</p>
+                            <div class="next-steps">
+                                <h4>What Happens Next</h4>
+                                <ul>
+                                    <li>Initial review by partnerships team</li>
+                                    <li>Discovery call to understand your needs</li>
+                                    <li>Custom integration proposal</li>
+                                    <li>Pilot program if applicable</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+    </div>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-logo">CORE</div>
+            <p class="footer-tagline">The tokenization engine. Value for what's mined — and what's saved.</p>
+            <div class="footer-links">
+                <a href="#" class="footer-link">Element United</a>
+                <a href="#" class="footer-link">STRIA</a>
+                <a href="#" class="footer-link">MineralTrace</a>
+                <a href="#" class="footer-link">NextHeir</a>
+            </div>
+            <p class="footer-bottom">© 2025 Element United. All rights reserved.</p>
+        </div>
+    </footer>
+
+    <script>
+        function showTab(tab) {
+            // Hide all tabs
+            document.querySelectorAll('.tab-content').forEach(t => {
+                t.classList.remove('active');
+            });
+            
+            // Show selected tab
+            document.getElementById(tab + '-tab').classList.add('active');
+            
+            // Update button states
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('active');
+                // Keep the Get Started button gold even when not active
+                if (btn.textContent.trim() === 'Get Started' && tab !== 'onboard') {
+                    btn.style.background = 'linear-gradient(135deg, var(--gold-dark) 0%, var(--gold) 100%)';
+                    btn.style.color = 'var(--noir)';
+                }
+            });
+            event.target.classList.add('active');
+
+            // Scroll to top
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function selectPath(path) {
+            // Remove active from all paths
+            document.querySelectorAll('.onboard-path').forEach(p => {
+                p.classList.remove('active');
+            });
+            
+            // Add active to selected
+            event.currentTarget.classList.add('active');
+            
+            // Hide all forms
+            document.querySelectorAll('.onboard-form-container').forEach(f => {
+                f.classList.remove('active');
+            });
+            
+            // Show selected form
+            document.getElementById(path + '-form').classList.add('active');
+            
+            // Scroll to form
+            setTimeout(() => {
+                document.getElementById(path + '-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, 100);
+        }
+
+        function selectStria(status, element) {
+            // Remove selected from all options
+            document.querySelectorAll('.stria-option').forEach(opt => {
+                opt.classList.remove('selected');
+            });
+            
+            // Add selected to clicked
+            element.classList.add('selected');
+            
+            // Show/hide redirect or continue
+            const redirect = document.getElementById('stria-redirect');
+            const continueSection = document.getElementById('stria-continue');
+            
+            if (status === 'no') {
+                redirect.classList.add('show');
+                continueSection.style.display = 'none';
+            } else {
+                redirect.classList.remove('show');
+                continueSection.style.display = 'block';
+            }
+        }
+
+        function nextStep(form, step) {
+            // Hide current step
+            document.querySelectorAll('#' + form + '-form .form-step-content').forEach(s => {
+                s.style.display = 'none';
+            });
+            
+            // Show next step
+            document.getElementById(form + '-step-' + step).style.display = 'block';
+            
+            // Update step indicators
+            document.querySelectorAll('#' + form + '-form .form-step').forEach((s, i) => {
+                s.classList.remove('active');
+                if (i < step - 1) {
+                    s.classList.add('complete');
+                } else if (i === step - 1) {
+                    s.classList.add('active');
+                }
+            });
+            
+            // Scroll to top of form
+            document.getElementById(form + '-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function prevStep(form, step) {
+            // Hide current step
+            document.querySelectorAll('#' + form + '-form .form-step-content').forEach(s => {
+                s.style.display = 'none';
+            });
+            
+            // Show previous step
+            document.getElementById(form + '-step-' + step).style.display = 'block';
+            
+            // Update step indicators
+            document.querySelectorAll('#' + form + '-form .form-step').forEach((s, i) => {
+                s.classList.remove('active', 'complete');
+                if (i < step - 1) {
+                    s.classList.add('complete');
+                } else if (i === step - 1) {
+                    s.classList.add('active');
+                }
+            });
+        }
+
+        function submitForm(form) {
+            // Hide all form content
+            document.querySelectorAll('#' + form + '-form .form-step-content').forEach(s => {
+                s.style.display = 'none';
+            });
+            document.querySelectorAll('#' + form + '-form .form-steps').forEach(s => {
+                s.style.display = 'none';
+            });
+            document.querySelectorAll('#' + form + '-form .form-header').forEach(s => {
+                s.style.display = 'none';
+            });
+            document.querySelectorAll('#' + form + '-form .form-group').forEach(s => {
+                s.style.display = 'none';
+            });
+            document.querySelectorAll('#' + form + '-form .form-nav').forEach(s => {
+                s.style.display = 'none';
+            });
+            
+            // Show success
+            document.getElementById(form + '-success').classList.add('show');
+            
+            // Scroll to success
+            document.getElementById(form + '-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+    </script>
+</body>
+</html>
